@@ -134,7 +134,9 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     [self.view addSubview:self.logView];
     [self log:@"需先在 Dopamine 中挂载 /System/Library/Fonts"];
     NSString *clip = [UIPasteboard generalPasteboard].string;
-    self.linkField.text = [clip hasPrefix:@"http"] ? clip : @"https://gurufonts.lanzouv.com/b0hdvshuh";
+    NSString *saved = [NSString stringWithContentsOfFile:@"/var/mobile/Media/FontSwapLink.txt" encoding:NSUTF8StringEncoding error:nil];
+    saved = [saved stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    self.linkField.text = saved.length ? saved : ([clip hasPrefix:@"http"] ? clip : @"https://gurufonts.lanzouv.com/b0hdvshuh");
 }
 - (void)tap:(UIButton*)btn {
     if (btn.tag == 0) [self openLink];
