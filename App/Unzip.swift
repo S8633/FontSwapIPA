@@ -50,10 +50,11 @@ enum Unzip {
         // zip deflate 是 raw deflate，Compression 框架 COMPRESSION_ZLIB 需跳过 zlib 头时
         // 这里用流式解码，容量按 10 倍预估动态扩
         var dst = Data(count: max(data.count * 10, 1 << 20))
+        let dstCapacity = dst.count
         let written = dst.withUnsafeMutableBytes { dstPtr -> Int in
             data.withUnsafeBytes { srcPtr -> Int in
                 compression_decode_buffer(
-                    dstPtr.baseAddress!.assumingMemoryBound(to: UInt8.self), dst.count,
+                    dstPtr.baseAddress!.assumingMemoryBound(to: UInt8.self), dstCapacity,
                     srcPtr.baseAddress!.assumingMemoryBound(to: UInt8.self), data.count,
                     nil, COMPRESSION_ZLIB)
             }
