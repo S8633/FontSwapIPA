@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ldid
-        run: brew install ldid
+        run: brew install ldid dpkg
       - name: Build app (unsigned)
         run: |
           mkdir -p Payload/FontSwap.app
