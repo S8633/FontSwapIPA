@@ -109,28 +109,35 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     self.linkField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.linkField.autocorrectionType = UITextAutocorrectionTypeNo;
     [self.view addSubview:self.linkField];
-    NSArray *titles = @[@"打开链接选字体", @"一键应用全局字体", @"恢复原字体"];
-    for (int i = 0; i < 3; i++) {
+    NSArray *titles = @[@"粘贴链接", @"打开链接选字体", @"一键应用全局字体", @"恢复原字体"];
+    for (int i = 0; i < 4; i++) {
         UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
         btn.frame = CGRectMake(16, 170 + i * 56, w - 32, 48);
         [btn setTitle:titles[i] forState:UIControlStateNormal];
         btn.titleLabel.font = [UIFont boldSystemFontOfSize:17];
-        btn.backgroundColor = i == 1 ? [UIColor systemOrangeColor] : [UIColor secondarySystemBackgroundColor];
-        if (i == 1) [btn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        btn.backgroundColor = i == 2 ? [UIColor systemOrangeColor] : [UIColor secondarySystemBackgroundColor];
+        if (i == 2) [btn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         btn.layer.cornerRadius = 10;
         btn.tag = i;
         [btn addTarget:self action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:btn];
     }
-    self.logView = [[UITextView alloc] initWithFrame:CGRectMake(16, 350, w - 32, 220)];
+    self.logView = [[UITextView alloc] initWithFrame:CGRectMake(16, 406, w - 32, 220)];
     self.logView.editable = NO;
     self.logView.font = [UIFont systemFontOfSize:13];
     [self.view addSubview:self.logView];
     [self log:@"需先在 Dopamine 中挂载 /System/Library/Fonts"];
+    NSString *clip = [UIPasteboard generalPasteboard].string;
+    if ([clip hasPrefix:@"http"]) self.linkField.text = clip;
 }
 - (void)tap:(UIButton*)btn {
-    if (btn.tag == 0) [self openLink];
-    else if (btn.tag == 1) [self apply];
+    if (btn.tag == 0) {
+        NSString *clip = [UIPasteboard generalPasteboard].string;
+        if (clip.length) { self.linkField.text = clip; [self log:@"已粘贴链接"]; }
+        else [self log:@"剪贴板是空的，先复制链接"];
+    }
+    else if (btn.tag == 1) [self openLink];
+    else if (btn.tag == 2) [self apply];
     else [self restore];
 }
 - (void)openLink {
