@@ -16,7 +16,7 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$SDK" \
             -O -o Payload/FontSwap.app/FontSwap App/*.swift \
-            -framework SwiftUI -framework UIKit -framework WebKit -framework Compression
+            -framework SwiftUI -framework UIKit -framework WebKit -lcompression
           xcrun -sdk iphoneos clang -arch arm64 -O2 \
             -o Payload/FontSwap.app/fontswaphelper Helper/main.c
           cp App/Info.plist Payload/FontSwap.app/
