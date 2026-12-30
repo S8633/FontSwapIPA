@@ -85,8 +85,9 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     return out;
 }
 
-@interface ViewController : UIViewController <WKNavigationDelegate, WKDownloadDelegate>
+@interface ViewController : UIViewController <WKNavigationDelegate, WKDownloadDelegate, UIDocumentPickerDelegate>
 @property UITextField *linkField;
+@property UITextField *pwdField;
 @property UITextView *logView;
 @property NSString *downloadedZip;
 @property WKWebView *webView;
@@ -109,10 +110,15 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     self.linkField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.linkField.autocorrectionType = UITextAutocorrectionTypeNo;
     [self.view addSubview:self.linkField];
-    NSArray *titles = @[@"粘贴链接", @"打开链接选字体", @"一键应用全局字体", @"恢复原字体"];
+    self.pwdField = [[UITextField alloc] initWithFrame:CGRectMake(16, 162, w - 32, 40)];
+    self.pwdField.placeholder = @"蓝奏云提取密码（没有可空）";
+    self.pwdField.borderStyle = UITextBorderStyleRoundedRect;
+    self.pwdField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    [self.view addSubview:self.pwdField];
+    NSArray *titles = @[@"下载字体包", @"导入字体包 zip", @"一键应用全局字体", @"恢复原字体"];
     for (int i = 0; i < 4; i++) {
         UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
-        btn.frame = CGRectMake(16, 170 + i * 56, w - 32, 48);
+        btn.frame = CGRectMake(16, 214 + i * 52, w - 32, 44);
         [btn setTitle:titles[i] forState:UIControlStateNormal];
         btn.titleLabel.font = [UIFont boldSystemFontOfSize:17];
         btn.backgroundColor = i == 2 ? [UIColor systemOrangeColor] : [UIColor secondarySystemBackgroundColor];
@@ -122,7 +128,7 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
         [btn addTarget:self action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:btn];
     }
-    self.logView = [[UITextView alloc] initWithFrame:CGRectMake(16, 406, w - 32, 220)];
+    self.logView = [[UITextView alloc] initWithFrame:CGRectMake(16, 430, w - 32, 180)];
     self.logView.editable = NO;
     self.logView.font = [UIFont systemFontOfSize:13];
     [self.view addSubview:self.logView];
@@ -131,12 +137,14 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     self.linkField.text = [clip hasPrefix:@"http"] ? clip : @"https://gurufonts.lanzouv.com/b0hdvshuh";
 }
 - (void)tap:(UIButton*)btn {
-    if (btn.tag == 0) {
-        NSString *clip = [UIPasteboard generalPasteboard].string;
-        if (clip.length) { self.linkField.text = clip; [self log:@"已粘贴链接"]; }
-        else [self log:@"剪贴板是空的，先复制链接"];
+    if (btn.tag == 0) [self openLink];
+    else if (btn.tag == 1) {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+            initWithDocumentTypes:@[@"public.zip-archive", @"public.data"]
+            inMode:UIDocumentPickerModeImport];
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
     }
-    else if (btn.tag == 1) [self openLink];
     else if (btn.tag == 2) [self apply];
     else [self restore];
 }
@@ -159,25 +167,8 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
         }] resume];
         return;
     }
-    WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
-    self.webView = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:cfg];
-    self.webView.navigationDelegate = self;
-    self.webView.customUserAgent = @"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
-    [self.view addSubview:self.webView];
-    [self.view bringSubviewToFront:self.webView];
-    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    closeBtn.frame = CGRectMake(16, 54, 70, 36);
-    closeBtn.backgroundColor = [UIColor systemOrangeColor];
-    [closeBtn setTitle:@"关闭" forState:UIControlStateNormal];
-    [closeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    closeBtn.layer.cornerRadius = 8;
-    [closeBtn addTarget:self action:@selector(closeWeb) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:closeBtn];
-    [self.view bringSubviewToFront:closeBtn];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
-    [self.webView loadRequest:req];
-    [self log:@"在网页里输密码、点字体包下载"];
+    [self log:@"正在解析蓝奏云…"];
+    [self lanzouParseFolder:url pwd:self.pwdField.text ?: @""];
 }
 - (void)closeWeb { [self.webView removeFromSuperview]; self.webView = nil; }
 - (void)webView:(WKWebView*)wv didFailNavigation:(WKNavigation*)nav withError:(NSError*)err {
@@ -205,6 +196,93 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     [self.webView removeFromSuperview];
     [self log:[NSString stringWithFormat:@"已下载 %@，点一键应用",
         self.downloadedZip.lastPathComponent]];
+}
+- (void)documentPicker:(UIDocumentPickerViewController*)c didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
+    NSURL *u = urls.firstObject; if (!u) return;
+    NSString *dst = [NSTemporaryDirectory() stringByAppendingPathComponent:u.lastPathComponent];
+    [[NSFileManager defaultManager] removeItemAtPath:dst error:nil];
+    [[NSFileManager defaultManager] copyItemAtURL:u toURL:[NSURL fileURLWithPath:dst] error:nil];
+    self.downloadedZip = dst;
+    [self log:[NSString stringWithFormat:@"已导入 %@，点一键应用", dst.lastPathComponent]];
+}
+- (NSString*)match:(NSString*)pat in:(NSString*)text {
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:pat options:0 error:nil];
+    NSTextCheckingResult *m = [re firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    return (m && m.numberOfRanges > 1) ? [text substringWithRange:[m rangeAtIndex:1]] : @"";
+}
+- (void)lanzouParseFolder:(NSURL*)url pwd:(NSString*)pwd {
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+        if (!d) { [self log:@"蓝奏云页面打开失败"]; return; }
+        NSString *html = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"";
+        NSString *lx = [self match:@"'lx':(\\d+)" in:html];
+        NSString *uid = [self match:@"'uid':'([^']+)'" in:html];
+        NSString *fid = [self match:@"'fid':(\\d+)" in:html];
+        NSString *t = [self match:@"'t':(\\d+)" in:html];
+        NSString *k = [self match:@"'k':'([^']+)'" in:html];
+        if (!fid.length) { [self log:@"没解析到文件列表，链接或密码可能不对"]; return; }
+        NSString *body = [NSString stringWithFormat:@"lx=%@&fid=%@&uid=%@&pg=1&rep=0&t=%@&k=%@&up=1&ls=1&pwd=%@",
+            lx, fid, uid, t, k, pwd];
+        NSURL *ajax = [NSURL URLWithString:[NSString stringWithFormat:@"%@://%@/filemoreajax.php?file=%@",
+            url.scheme, url.host, url.lastPathComponent]];
+        NSMutableURLRequest *ar = [NSMutableURLRequest requestWithURL:ajax];
+        ar.HTTPMethod = @"POST";
+        [ar setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+        [ar setValue:url.absoluteString forHTTPHeaderField:@"Referer"];
+        ar.HTTPBody = [body dataUsingEncoding:NSUTF8StringEncoding];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:ar completionHandler:^(NSData *d2, NSURLResponse *r2, NSError *e2) {
+            NSDictionary *json = d2 ? [NSJSONSerialization JSONObjectWithData:d2 options:0 error:nil] : nil;
+            NSArray *files = json[@"text"];
+            if (![files isKindOfClass:[NSArray class]] || !files.count) {
+                [self log:@"文件列表为空，检查提取密码"]; return;
+            }
+            NSDictionary *f = files.firstObject;
+            [self log:[NSString stringWithFormat:@"找到字体包: %@", f[@"name_all"] ?: f[@"name"]]];
+            [self lanzouDownloadFile:f[@"id"] host:url.host cookie:@"" pwd:pwd];
+        }] resume];
+    }] resume];
+}
+- (void)lanzouDownloadFile:(NSString*)fileId host:(NSString*)host cookie:(NSString*)cookie pwd:(NSString*)pwd {
+    NSURL *page = [NSURL URLWithString:[NSString stringWithFormat:@"https://%@/%@", host, fileId]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:page];
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+        NSString *html = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : @"";
+        NSString *src = [self match:@"src=\"(https?://[^\"]+/fn\\?[^\"]+)\"" in:html];
+        if (!src.length) src = [self match:@"(https?://[^'\" ]+/fn\\?[^'\" ]+)" in:html];
+        if (!src.length) { [self log:@"没找到下载地址"]; return; }
+        NSURL *fn = [NSURL URLWithString:src];
+        NSMutableURLRequest *fr = [NSMutableURLRequest requestWithURL:fn];
+        [fr setValue:page.absoluteString forHTTPHeaderField:@"Referer"];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:fr completionHandler:^(NSData *d2, NSURLResponse *r2, NSError *e2) {
+            NSString *h2 = d2 ? [[NSString alloc] initWithData:d2 encoding:NSUTF8StringEncoding] : @"";
+            NSString *sign = [self match:@"'sign':'([^']+)'" in:h2];
+            NSString *websign = [self match:@"websign = '([^']+)'" in:h2];
+            NSString *body = [NSString stringWithFormat:@"action=downprocess&sign=%@&websign=%@&signs=%@&ves=1", sign, websign, sign];
+            NSURL *ajax = [NSURL URLWithString:[NSString stringWithFormat:@"https://%@/ajaxm.php", host]];
+            NSMutableURLRequest *ar = [NSMutableURLRequest requestWithURL:ajax];
+            ar.HTTPMethod = @"POST";
+            [ar setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+            [ar setValue:fn.absoluteString forHTTPHeaderField:@"Referer"];
+            ar.HTTPBody = [body dataUsingEncoding:NSUTF8StringEncoding];
+            [[[NSURLSession sharedSession] dataTaskWithRequest:ar completionHandler:^(NSData *d3, NSURLResponse *r3, NSError *e3) {
+                NSDictionary *json = d3 ? [NSJSONSerialization JSONObjectWithData:d3 options:0 error:nil] : nil;
+                NSString *dom = json[@"dom"]; NSString *u = json[@"url"];
+                if (!dom.length || !u.length) { [self log:@"获取直链失败"]; return; }
+                NSURL *dl = [NSURL URLWithString:[NSString stringWithFormat:@"%@/file/%@", dom, u]];
+                [self log:@"下载字体包中…"];
+                [[[NSURLSession sharedSession] downloadTaskWithURL:dl completionHandler:^(NSURL *tmp, NSURLResponse *resp, NSError *err) {
+                    if (!tmp) { [self log:@"下载失败"]; return; }
+                    NSString *dst = [NSTemporaryDirectory() stringByAppendingPathComponent:@"fontpack.zip"];
+                    [[NSFileManager defaultManager] removeItemAtPath:dst error:nil];
+                    [[NSFileManager defaultManager] moveItemAtPath:tmp.path toPath:dst error:nil];
+                    self.downloadedZip = dst;
+                    [self log:@"已下载，点一键应用全局字体"];
+                }] resume];
+            }] resume];
+        }] resume];
+    }] resume];
 }
 - (void)apply {
     if (!self.downloadedZip) { [self log:@"先下载字体包"]; return; }
