@@ -159,11 +159,32 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
         }] resume];
         return;
     }
-    self.webView = [[WKWebView alloc] initWithFrame:self.view.bounds];
+    WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
+    self.webView = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:cfg];
     self.webView.navigationDelegate = self;
+    self.webView.customUserAgent = @"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
     [self.view addSubview:self.webView];
-    [self.webView loadRequest:[NSURLRequest requestWithURL:url]];
+    [self.view bringSubviewToFront:self.webView];
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeBtn.frame = CGRectMake(16, 54, 70, 36);
+    closeBtn.backgroundColor = [UIColor systemOrangeColor];
+    [closeBtn setTitle:@"关闭" forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    closeBtn.layer.cornerRadius = 8;
+    [closeBtn addTarget:self action:@selector(closeWeb) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:closeBtn];
+    [self.view bringSubviewToFront:closeBtn];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
+    [self.webView loadRequest:req];
     [self log:@"在网页里输密码、点字体包下载"];
+}
+- (void)closeWeb { [self.webView removeFromSuperview]; self.webView = nil; }
+- (void)webView:(WKWebView*)wv didFailNavigation:(WKNavigation*)nav withError:(NSError*)err {
+    [self log:[NSString stringWithFormat:@"网页加载失败: %@", err.localizedDescription]];
+}
+- (void)webView:(WKWebView*)wv didFailProvisionalNavigation:(WKNavigation*)nav withError:(NSError*)err {
+    [self log:[NSString stringWithFormat:@"网页加载失败: %@", err.localizedDescription]];
 }
 - (void)webView:(WKWebView*)wv decidePolicyForNavigationResponse:(WKNavigationResponse*)resp
     decisionHandler:(void (^)(WKNavigationResponsePolicy))handler {
