@@ -14,12 +14,13 @@ jobs:
         run: |
           mkdir -p Payload/FontSwap.app
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          xcrun -sdk iphoneos swiftc -parse-as-library -target arm64-apple-ios16.0 -sdk "$SDK" \
-            -O -o Payload/FontSwap.app/FontSwap App/*.swift \
-            -framework SwiftUI -framework UIKit -framework WebKit -lcompression
-          xcrun -sdk iphoneos clang -arch arm64 -O2 \
-            -o Payload/FontSwap.app/fontswaphelper Helper/main.c
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -isysroot "$SDK" \
+            -fobjc-arc -O2 -o Payload/FontSwap.app/FontSwap App/main.m \
+            -framework UIKit -framework Foundation -framework WebKit -lz
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -isysroot "$SDK" \
+            -O2 -o Payload/FontSwap.app/fontswaphelper Helper/main.c
           cp App/Info.plist Payload/FontSwap.app/
+          cp App/AppIcon.png Payload/FontSwap.app/
           ldid -SApp/entitlements.plist Payload/FontSwap.app/FontSwap
           ldid -SApp/entitlements.plist Payload/FontSwap.app/fontswaphelper
           zip -qr FontSwap.ipa Payload
