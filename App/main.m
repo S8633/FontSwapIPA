@@ -8,7 +8,8 @@
 extern char **environ;
 static int runHelper(NSArray<NSString*> *args) {
     NSString *helper = [[NSBundle mainBundle] pathForResource:@"fontswaphelper" ofType:nil];
-    if (!helper) return -1;
+    if (!helper) helper = @"/var/jb/usr/libexec/fontswap-helper"; // deb 版 helper 位置
+    if (![[NSFileManager defaultManager] fileExistsAtPath:helper]) return -1;
     // persona 私有接口用 dlsym 动态取，避免启动时符号缺失闪退
     typedef int (*setPersonaFn)(posix_spawnattr_t*, uid_t, uint32_t);
     typedef int (*setPersonaUidFn)(posix_spawnattr_t*, uid_t);
