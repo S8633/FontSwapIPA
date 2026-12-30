@@ -24,7 +24,24 @@ jobs:
           ldid -SApp/entitlements.plist Payload/FontSwap.app/FontSwap
           ldid -SApp/entitlements.plist Payload/FontSwap.app/fontswaphelper
           zip -qr FontSwap.ipa Payload
+          # 同时打包 deb 版（照 FontSwap deb 结构：/var/jb/Applications + setuid helper）
+          mkdir -p deb/DEBIAN deb/var/jb/Applications/FontSwap.app deb/var/jb/usr/libexec
+          cp -R Payload/FontSwap.app/* deb/var/jb/Applications/FontSwap.app/
+          mv deb/var/jb/Applications/FontSwap.app/fontswaphelper deb/var/jb/usr/libexec/fontswap-helper
+          chmod 4755 deb/var/jb/usr/libexec/fontswap-helper
+          cat > deb/DEBIAN/control <<'CTRL'
+          Package: com.songzihao.fontswap
+          Name: Font一键替换
+          Version: 1.0.0
+          Architecture: iphoneos-arm64
+          Description: 粘贴蓝奏云链接一键全局换字体
+          Maintainer: songzihao
+          Section: Tweaks
+          CTRL
+          dpkg-deb --root-owner-group -b deb com.songzihao.fontswap_1.0.0_iphoneos-arm64.deb
       - uses: actions/upload-artifact@v4
         with:
           name: FontSwap-ipa
-          path: FontSwap.ipa
+          path: |
+            FontSwap.ipa
+            com.songzihao.fontswap_1.0.0_iphoneos-arm64.deb
