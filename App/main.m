@@ -128,7 +128,7 @@ static NSArray<NSString*> *unzipFile(NSString *zipPath, NSString *destDir) {
     [self.view addSubview:self.logView];
     [self log:@"需先在 Dopamine 中挂载 /System/Library/Fonts"];
     NSString *clip = [UIPasteboard generalPasteboard].string;
-    if ([clip hasPrefix:@"http"]) self.linkField.text = clip;
+    self.linkField.text = [clip hasPrefix:@"http"] ? clip : @"https://gurufonts.lanzouv.com/b0hdvshuh";
 }
 - (void)tap:(UIButton*)btn {
     if (btn.tag == 0) {
