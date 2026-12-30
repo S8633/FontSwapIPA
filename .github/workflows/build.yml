@@ -35,8 +35,8 @@ jobs:
           Version: 1.0.0
           Architecture: iphoneos-arm64
           Description: 粘贴蓝奏云链接，一键全局换字体，需先在Dopamine挂载/System/Library/Fonts
-          Maintainer: Song
-          Author: Song
+          Maintainer: songzihao
+          Author: songzihao
           Section: Tweaks
           CTRL
           dpkg-deb --root-owner-group -b deb com.songzihao.fontswap_1.0.0_iphoneos-arm64.deb
